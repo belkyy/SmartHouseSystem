@@ -4,20 +4,45 @@ using System.Linq;
 
 namespace AkilliEvSistemi
 {
-    // 7. İster: Lamba ve klimanın ortak arayüzü
+    // ==========================================
+    // 1. ARAYÜZLER (INTERFACES)
+    // ==========================================
+
     public interface IAyarlanabilir
     {
-        void Ayarla(int deger);
+        bool Ayarla(int deger);
     }
 
-    // 2. İster: Soyut (abstract) Cihaz temel sınıfı
+    // 2. İster: Bildirim gönderme davranışını temsil eden interface
+    public interface IBildirimServisi
+    {
+        void BildirimGonder(string mesaj);
+    }
+
+    // ==========================================
+    // 2. BİLDİRİM SERVİSLERİ
+    // ==========================================
+
+    // 3. İster: Bildirimleri ekrana yazdıran servis
+    public class KonsolBildirimServisi : IBildirimServisi
+    {
+        public void BildirimGonder(string mesaj)
+        {
+            Console.WriteLine($"[BİLDİRİM] {mesaj}");
+        }
+    }
+
+    // ==========================================
+    // 3. CİHAZ HİYERARŞİSİ (Sadece kendi durumunu yönetir)
+    // ==========================================
+
+    // 8. İster: Cihaz sınıfları bildirim gönderme veya konsol çıktısı ile ilgilenmez
     public abstract class Cihaz
     {
         public int Kimlik { get; set; }
         public string Ad { get; set; }
         public bool AcikMi { get; private set; }
 
-        // 4. İster: Yeni oluşturulan bütün cihazlar kapalı başlamalıdır
         protected Cihaz(int kimlik, string ad)
         {
             Kimlik = kimlik;
@@ -28,51 +53,33 @@ namespace AkilliEvSistemi
         public void Ac()
         {
             AcikMi = true;
-            Console.WriteLine($"{Ad} açıldı.");
         }
 
         public void Kapat()
         {
             AcikMi = false;
-            Console.WriteLine($"{Ad} kapatıldı.");
         }
 
-        // 11. İster: Listeleme için alt sınıfların ezeceği (override) metot
         public abstract string BilgiGetir();
     }
 
-    // 3. ve 5. İster: Lamba sınıfı (Cihaz'dan türer, IAyarlanabilir uygular)
     public class Lamba : Cihaz, IAyarlanabilir
     {
-        private int _parlaklik;
-
-        public int Parlaklik
-        {
-            get => _parlaklik;
-            private set
-            {
-                // 5. ve 10. İster: Yalnızca 1-100 arası değerler kabul edilir, geçersizse mevcut değer korunur
-                if (value >= 1 && value <= 100)
-                {
-                    _parlaklik = value;
-                    Console.WriteLine($"{Ad} parlaklığı %{_parlaklik} olarak ayarlandı.");
-                }
-                else
-                {
-                    Console.WriteLine($"Hata: Parlaklık 1 ile 100 arasında olmalıdır! Mevcut değer (%{_parlaklik}) korundu.");
-                }
-            }
-        }
+        public int Parlaklik { get; private set; }
 
         public Lamba(int kimlik, string ad) : base(kimlik, ad)
         {
-            // 5. İster: Başlangıç değeri %50 olmalıdır
-            _parlaklik = 50;
+            Parlaklik = 50;
         }
 
-        public void Ayarla(int deger)
+        public bool Ayarla(int deger)
         {
-            Parlaklik = deger;
+            if (deger >= 1 && deger <= 100)
+            {
+                Parlaklik = deger;
+                return true;
+            }
+            return false;
         }
 
         public override string BilgiGetir()
@@ -82,38 +89,23 @@ namespace AkilliEvSistemi
         }
     }
 
-    // 3. ve 6. İster: Klima sınıfı (Cihaz'dan türer, IAyarlanabilir uygular)
     public class Klima : Cihaz, IAyarlanabilir
     {
-        private int _hedefSicaklik;
-
-        public int HedefSicaklik
-        {
-            get => _hedefSicaklik;
-            private set
-            {
-                // 6. ve 10. İster: Yalnızca 16-30 °C arası değerler kabul edilir, geçersizse mevcut değer korunur
-                if (value >= 16 && value <= 30)
-                {
-                    _hedefSicaklik = value;
-                    Console.WriteLine($"{Ad} hedef sıcaklığı {_hedefSicaklik} °C olarak ayarlandı.");
-                }
-                else
-                {
-                    Console.WriteLine($"Hata: Sıcaklık 16 ile 30 °C arasında olmalıdır! Mevcut değer ({_hedefSicaklik} °C) korundu.");
-                }
-            }
-        }
+        public int HedefSicaklik { get; private set; }
 
         public Klima(int kimlik, string ad) : base(kimlik, ad)
         {
-            // 6. İster: Başlangıç değeri 24 °C olmalıdır
-            _hedefSicaklik = 24;
+            HedefSicaklik = 24;
         }
 
-        public void Ayarla(int deger)
+        public bool Ayarla(int deger)
         {
-            HedefSicaklik = deger;
+            if (deger >= 16 && deger <= 30)
+            {
+                HedefSicaklik = deger;
+                return true;
+            }
+            return false;
         }
 
         public override string BilgiGetir()
@@ -123,7 +115,6 @@ namespace AkilliEvSistemi
         }
     }
 
-    // 3. ve 7. İster: GuvenlikSistemi sınıfı (IAyarlanabilir kullanmaz!)
     public class GuvenlikSistemi : Cihaz
     {
         public GuvenlikSistemi(int kimlik, string ad) : base(kimlik, ad)
@@ -132,23 +123,149 @@ namespace AkilliEvSistemi
 
         public override string BilgiGetir()
         {
-            // 11. İster: Güvenlik sistemi için açık/kapalı durumu gösterilmelidir
             string durum = AcikMi ? "Açık (Aktif)" : "Kapalı (Devre Dışı)";
             return $"[Güvenlik Sistemi] ID: {Kimlik} | Ad: {Ad} | Durum: {durum}";
         }
     }
 
+    // ==========================================
+    // 4. CİHAZ YÖNETİCİSİ (İş Mantığı ve Yönetim)
+    // ==========================================
+
+    // 4., 5., 6. ve 10. İsterler: Cihaz yönetimi ve bağımlılık enjeksiyonu
+    public class CihazYoneticisi
+    {
+        private readonly List<Cihaz> _cihazlar;
+        private readonly IBildirimServisi _bildirimServisi;
+
+        // 6. İster: Bildirim servisi içeride new'lenmez, constructor üzerinden alınır
+        public CihazYoneticisi(IBildirimServisi bildirimServisi)
+        {
+            _bildirimServisi = bildirimServisi ?? throw new ArgumentNullException(nameof(bildirimServisi));
+            _cihazlar = new List<Cihaz>();
+        }
+
+        // 5. İster: Cihaz bulma
+        public Cihaz CihazBul(int kimlik)
+        {
+            return _cihazlar.FirstOrDefault(c => c.Kimlik == kimlik);
+        }
+
+        // 5. ve 7. İster: Cihaz ekleme ve başarılı işlem sonrası bildirim
+        public void CihazEkle(Cihaz yeniCihaz)
+        {
+            if (yeniCihaz == null) return;
+
+            _cihazlar.Add(yeniCihaz);
+            _bildirimServisi.BildirimGonder($"{yeniCihaz.Ad} eklendi.");
+        }
+
+        // 5. İster: Cihazları listeleme
+        public void CihazlariListele()
+        {
+            if (_cihazlar.Count == 0)
+            {
+                Console.WriteLine("Sistemde kayıtlı cihaz bulunmamaktadır.");
+                return;
+            }
+
+            Console.WriteLine("--- Kayıtlı Cihazlar ---");
+            foreach (var cihaz in _cihazlar)
+            {
+                Console.WriteLine(cihaz.BilgiGetir());
+            }
+        }
+
+        // 5., 7. ve 9. İster: Cihaz açma
+        public void CihazAc(int kimlik)
+        {
+            Cihaz cihaz = CihazBul(kimlik);
+            if (cihaz == null)
+            {
+                Console.WriteLine("Hata: Belirtilen kimliğe sahip cihaz bulunamadı.");
+                return;
+            }
+
+            cihaz.Ac();
+            _bildirimServisi.BildirimGonder($"{cihaz.Ad} açıldı.");
+        }
+
+        // 5., 7. ve 9. İster: Cihaz kapatma
+        public void CihazKapat(int kimlik)
+        {
+            Cihaz cihaz = CihazBul(kimlik);
+            if (cihaz == null)
+            {
+                Console.WriteLine("Hata: Belirtilen kimliğe sahip cihaz bulunamadı.");
+                return;
+            }
+
+            cihaz.Kapat();
+            _bildirimServisi.BildirimGonder($"{cihaz.Ad} kapatıldı.");
+        }
+
+        // 5., 7. ve 9. İster: Cihaz ayarlama
+        public void CihazAyarla(int kimlik, int yeniDeger)
+        {
+            Cihaz cihaz = CihazBul(kimlik);
+            if (cihaz == null)
+            {
+                Console.WriteLine("Hata: Belirtilen kimliğe sahip cihaz bulunamadı.");
+                return;
+            }
+
+            if (cihaz is not IAyarlanabilir ayarlanabilirCihaz)
+            {
+                Console.WriteLine($"Bilgi: '{cihaz.Ad}' ayarlanabilir bir cihaz değildir.");
+                return;
+            }
+
+            if (!cihaz.AcikMi)
+            {
+                Console.WriteLine($"Uyarı: '{cihaz.Ad}' kapalı durumda. Ayar yapabilmek için önce cihazı açmalısınız.");
+                return;
+            }
+
+            bool basariliMi = ayarlanabilirCihaz.Ayarla(yeniDeger);
+            if (!basariliMi)
+            {
+                if (cihaz is Lamba)
+                    Console.WriteLine("Hata: Parlaklık 1 ile 100 arasında olmalıdır. Mevcut değer korundu.");
+                else if (cihaz is Klima)
+                    Console.WriteLine("Hata: Sıcaklık 16 ile 30 °C arasında olmalıdır. Mevcut değer korundu.");
+                return;
+            }
+
+            // Ayarlama başarılıysa cihaza uygun bildirim gönderilir
+            if (cihaz is Lamba)
+            {
+                _bildirimServisi.BildirimGonder($"{cihaz.Ad} parlaklığı %{yeniDeger} olarak ayarlandı.");
+            }
+            else if (cihaz is Klima)
+            {
+                _bildirimServisi.BildirimGonder($"{cihaz.Ad} {yeniDeger} dereceye ayarlandı.");
+            }
+        }
+    }
+
+    // ==========================================
+    // 5. PROGRAM (Sadece Menü Yönetimi)
+    // ==========================================
+
     class Program
     {
-        static List<Cihaz> cihazlar = new List<Cihaz>();
-        static int sayacId = 1;
-
         static void Main(string[] args)
         {
-            // Test kolaylığı için başlangıçta örnek cihazlar ekleyebilir veya boş bırakabilirsiniz
-            cihazlar.Add(new Lamba(sayacId++, "Salon Lambası"));
-            cihazlar.Add(new Klima(sayacId++, "Oturma Odası Kliması"));
-            cihazlar.Add(new GuvenlikSistemi(sayacId++, "Ana Kapı Alarmı"));
+            // Bağımlılık oluşturulup CihazYoneticisi'ne enjekte edilir
+            IBildirimServisi bildirimServisi = new KonsolBildirimServisi();
+            CihazYoneticisi yonetici = new CihazYoneticisi(bildirimServisi);
+
+            int sayacId = 1;
+
+            // Başlangıç örnek cihazları
+            yonetici.CihazEkle(new Lamba(sayacId++, "Salon Lambası"));
+            yonetici.CihazEkle(new Klima(sayacId++, "Salon Kliması"));
+            yonetici.CihazEkle(new GuvenlikSistemi(sayacId++, "Güvenlik Sistemi"));
 
             while (true)
             {
@@ -157,7 +274,7 @@ namespace AkilliEvSistemi
                 Console.WriteLine("2 - Cihaz Ekle");
                 Console.WriteLine("3 - Cihaz Aç");
                 Console.WriteLine("4 - Cihaz Kapat");
-                Console.WriteLine("5 - Cihaz Ayarla"); // 8. İster
+                Console.WriteLine("5 - Cihaz Ayarla");
                 Console.WriteLine("0 - Çıkış");
                 Console.Write("Seçiminiz: ");
 
@@ -167,149 +284,85 @@ namespace AkilliEvSistemi
                 switch (secim)
                 {
                     case "1":
-                        CihazlariListele();
+                        yonetici.CihazlariListele();
                         break;
+
                     case "2":
-                        CihazEkle();
+                        Console.WriteLine("Cihaz Türü Seçin (1: Lamba, 2: Klima, 3: Güvenlik Sistemi): ");
+                        string tur = Console.ReadLine();
+                        Console.Write("Cihaz Adı: ");
+                        string ad = Console.ReadLine();
+
+                        if (tur == "1")
+                            yonetici.CihazEkle(new Lamba(sayacId++, ad));
+                        else if (tur == "2")
+                            yonetici.CihazEkle(new Klima(sayacId++, ad));
+                        else if (tur == "3")
+                            yonetici.CihazEkle(new GuvenlikSistemi(sayacId++, ad));
+                        else
+                            Console.WriteLine("Geçersiz cihaz türü!");
                         break;
+
                     case "3":
-                        CihazAcKapat(true);
+                        Console.Write("Açılacak cihaz kimliği (ID): ");
+                        if (int.TryParse(Console.ReadLine(), out int acId))
+                            yonetici.CihazAc(acId);
+                        else
+                            Console.WriteLine("Geçersiz kimlik formatı!");
                         break;
+
                     case "4":
-                        CihazAcKapat(false);
+                        Console.Write("Kapatılacak cihaz kimliği (ID): ");
+                        if (int.TryParse(Console.ReadLine(), out int kapatId))
+                            yonetici.CihazKapat(kapatId);
+                        else
+                            Console.WriteLine("Geçersiz kimlik formatı!");
                         break;
+
                     case "5":
-                        CihazAyarla();
+                        Console.Write("Ayarlanacak cihaz kimliği (ID): ");
+                        if (!int.TryParse(Console.ReadLine(), out int ayarId))
+                        {
+                            Console.WriteLine("Geçersiz kimlik formatı!");
+                            break;
+                        }
+
+                        // Kullanıcıya doğru aralığı gösterebilmek için cihaz türünü kontrol et
+                        Cihaz hedefCihaz = yonetici.CihazBul(ayarId);
+                        if (hedefCihaz == null)
+                        {
+                            Console.WriteLine("Hata: Belirtilen kimliğe sahip cihaz bulunamadı.");
+                            break;
+                        }
+                        if (hedefCihaz is not IAyarlanabilir)
+                        {
+                            Console.WriteLine($"Bilgi: '{hedefCihaz.Ad}' ayarlanabilir bir cihaz değildir.");
+                            break;
+                        }
+                        if (!hedefCihaz.AcikMi)
+                        {
+                            Console.WriteLine($"Uyarı: '{hedefCihaz.Ad}' kapalı durumda. Önce cihazı açmalısınız.");
+                            break;
+                        }
+
+                        if (hedefCihaz is Lamba)
+                            Console.Write("Yeni parlaklık değeri (1 - 100): ");
+                        else if (hedefCihaz is Klima)
+                            Console.Write("Yeni hedef sıcaklık değeri (16 - 30 °C): ");
+
+                        if (int.TryParse(Console.ReadLine(), out int yeniDeger))
+                            yonetici.CihazAyarla(ayarId, yeniDeger);
+                        else
+                            Console.WriteLine("Hata: Lütfen geçerli bir sayı giriniz.");
                         break;
+
                     case "0":
                         return;
+
                     default:
                         Console.WriteLine("Geçersiz seçim yaptınız!");
                         break;
                 }
-            }
-        }
-
-        static void CihazlariListele()
-        {
-            if (cihazlar.Count == 0)
-            {
-                Console.WriteLine("Sistemde kayıtlı cihaz bulunmamaktadır.");
-                return;
-            }
-
-            Console.WriteLine("--- Kayıtlı Cihazlar ---");
-            foreach (var cihaz in cihazlar)
-            {
-                // 11. İster: Her cihaz kendi türüne göre bilgi döndürür (Polimorfizm)
-                Console.WriteLine(cihaz.BilgiGetir());
-            }
-        }
-
-        static void CihazEkle()
-        {
-            Console.WriteLine("Eklenecek Cihaz Türünü Seçin:");
-            Console.WriteLine("1 - Lamba");
-            Console.WriteLine("2 - Klima");
-            Console.WriteLine("3 - Güvenlik Sistemi");
-            Console.Write("Tür: ");
-            string tur = Console.ReadLine();
-
-            Console.Write("Cihaz Adı: ");
-            string ad = Console.ReadLine();
-
-            switch (tur)
-            {
-                case "1":
-                    cihazlar.Add(new Lamba(sayacId++, ad));
-                    Console.WriteLine("Lamba başarıyla eklendi.");
-                    break;
-                case "2":
-                    cihazlar.Add(new Klima(sayacId++, ad));
-                    Console.WriteLine("Klima başarıyla eklendi.");
-                    break;
-                case "3":
-                    cihazlar.Add(new GuvenlikSistemi(sayacId++, ad));
-                    Console.WriteLine("Güvenlik sistemi başarıyla eklendi.");
-                    break;
-                default:
-                    Console.WriteLine("Geçersiz cihaz türü!");
-                    break;
-            }
-        }
-
-        static void CihazAcKapat(bool acilsinMi)
-        {
-            Console.Write("İşlem yapılacak cihaz kimliğini (ID) girin: ");
-            if (!int.TryParse(Console.ReadLine(), out int id))
-            {
-                Console.WriteLine("Geçersiz kimlik formatı!");
-                return;
-            }
-
-            Cihaz cihaz = cihazlar.FirstOrDefault(c => c.Kimlik == id);
-            if (cihaz == null)
-            {
-                Console.WriteLine("Belirtilen kimliğe sahip cihaz bulunamadı!");
-                return;
-            }
-
-            if (acilsinMi)
-                cihaz.Ac();
-            else
-                cihaz.Kapat();
-        }
-
-        // 9. İster: Cihaz ayarlama işlemi
-        static void CihazAyarla()
-        {
-            // Önce cihaz kimliği alınmalıdır
-            Console.Write("Ayarlanacak cihazın kimliğini (ID) girin: ");
-            if (!int.TryParse(Console.ReadLine(), out int id))
-            {
-                Console.WriteLine("Geçersiz kimlik formatı!");
-                return;
-            }
-
-            // Cihaz bulunamazsa kullanıcı bilgilendirilmelidir
-            Cihaz cihaz = cihazlar.FirstOrDefault(c => c.Kimlik == id);
-            if (cihaz == null)
-            {
-                Console.WriteLine("Hata: Belirtilen kimliğe sahip cihaz bulunamadı!");
-                return;
-            }
-
-            // Güvenlik sistemi seçildiğinde cihazın ayarlanabilir olmadığı belirtilmelidir
-            if (cihaz is not IAyarlanabilir ayarlanabilirCihaz)
-            {
-                Console.WriteLine($"Bilgi: '{cihaz.Ad}' ayarlanabilir bir cihaz değildir.");
-                return;
-            }
-
-            // Kapalı bir lamba veya klima ayarlanamamalıdır
-            if (!cihaz.AcikMi)
-            {
-                Console.WriteLine($"Uyarı: '{cihaz.Ad}' şu anda kapalı! Ayar yapabilmek için önce cihazı açmalısınız.");
-                return;
-            }
-
-            // Lamba seçildiğinde parlaklık, Klima seçildiğinde hedef sıcaklık değiştirilmelidir
-            if (cihaz is Lamba)
-            {
-                Console.Write("Yeni parlaklık değerini girin (1 - 100): ");
-            }
-            else if (cihaz is Klima)
-            {
-                Console.Write("Yeni hedef sıcaklık değerini girin (16 - 30 °C): ");
-            }
-
-            if (int.TryParse(Console.ReadLine(), out int yeniDeger))
-            {
-                ayarlanabilirCihaz.Ayarla(yeniDeger);
-            }
-            else
-            {
-                Console.WriteLine("Hata: Lütfen geçerli bir sayı giriniz. Mevcut değer korundu.");
             }
         }
     }
