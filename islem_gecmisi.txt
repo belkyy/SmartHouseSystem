@@ -1,0 +1,6 @@
+[2026-12-16 07:20:21] Cihaz Açma: Salon Lambası açıldı.
+[2026-12-16 07:20:30] Cihaz Ayarlama: Salon Lambası parlaklığı %70 olarak ayarlandı.
+[2026-12-16 07:20:35] Cihaz Açma: Salon Kliması açıldı.
+[2026-12-16 07:20:48] Cihaz Kapatma: Salon Lambası kapatıldı.
+[2026-12-16 07:20:49] Cihaz Açma: Salon Lambası açıldı.
+[2026-12-16 07:20:56] Senaryo Çalıştırma: Evden Çıkış Senaryosu çalıştırıldı.
