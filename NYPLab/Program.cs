@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace AkilliEvSistemi
@@ -13,17 +14,22 @@ namespace AkilliEvSistemi
         bool Ayarla(int deger);
     }
 
-    // 2. İster: Bildirim gönderme davranışını temsil eden interface
     public interface IBildirimServisi
     {
         void BildirimGonder(string mesaj);
     }
 
+    // 2. İster: Farklı otomasyon senaryolarını temsil eden interface
+    public interface ISenaryo
+    {
+        string Ad { get; }
+        void Calistir(List<Cihaz> cihazlar, IBildirimServisi bildirimServisi);
+    }
+
     // ==========================================
-    // 2. BİLDİRİM SERVİSLERİ
+    // 2. SERVİSLER (BİLDİRİM & DOSYA KAYIT)
     // ==========================================
 
-    // 3. İster: Bildirimleri ekrana yazdıran servis
     public class KonsolBildirimServisi : IBildirimServisi
     {
         public void BildirimGonder(string mesaj)
@@ -32,11 +38,58 @@ namespace AkilliEvSistemi
         }
     }
 
+    // 9, 10 ve 11. İsterler: Dosya işlemlerini cihaz sınıflarından ayıran servis
+    public class DosyaKayitServisi
+    {
+        private readonly string _dosyaYolu;
+
+        public DosyaKayitServisi(string dosyaYolu = "islem_gecmisi.txt")
+        {
+            _dosyaYolu = dosyaYolu;
+        }
+
+        // 10. İster: Yeni kayıtlar mevcut dosyanın sonuna eklenir (append), önceki kayıtlar silinmez
+        public void KayitEkle(string islemAciklamasi)
+        {
+            try
+            {
+                string logSatiri = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {islemAciklamasi}";
+                File.AppendAllText(_dosyaYolu, logSatiri + Environment.NewLine);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Dosya yazma hatası: {ex.Message}");
+            }
+        }
+
+        // 12. İster: Geçmiş kayıtları okuma ve ekrana yazdırma
+        public void GecmisiGoster()
+        {
+            if (!File.Exists(_dosyaYolu))
+            {
+                Console.WriteLine("Henüz kaydedilmiş bir işlem geçmişi bulunmamaktadır.");
+                return;
+            }
+
+            string[] satirlar = File.ReadAllLines(_dosyaYolu);
+            if (satirlar.Length == 0)
+            {
+                Console.WriteLine("İşlem geçmişi dosyası boş.");
+                return;
+            }
+
+            Console.WriteLine("=== İŞLEM GEÇMİŞİ ===");
+            foreach (var satir in satirlar)
+            {
+                Console.WriteLine(satir);
+            }
+        }
+    }
+
     // ==========================================
-    // 3. CİHAZ HİYERARŞİSİ (Sadece kendi durumunu yönetir)
+    // 3. CİHAZ HİYERARŞİSİ
     // ==========================================
 
-    // 8. İster: Cihaz sınıfları bildirim gönderme veya konsol çıktısı ile ilgilenmez
     public abstract class Cihaz
     {
         public int Kimlik { get; set; }
@@ -129,38 +182,95 @@ namespace AkilliEvSistemi
     }
 
     // ==========================================
-    // 4. CİHAZ YÖNETİCİSİ (İş Mantığı ve Yönetim)
+    // 4. OTOMASYON SENARYOLARI (ISenaryo)
     // ==========================================
 
-    // 4., 5., 6. ve 10. İsterler: Cihaz yönetimi ve bağımlılık enjeksiyonu
+    // 3 ve 4. İster: Evden Çıkış Senaryosu
+    public class EvdenCikisSenaryosu : ISenaryo
+    {
+        public string Ad => "Evden Çıkış Senaryosu";
+
+        public void Calistir(List<Cihaz> cihazlar, IBildirimServisi bildirimServisi)
+        {
+            foreach (var cihaz in cihazlar)
+            {
+                if (cihaz is Lamba || cihaz is Klima)
+                {
+                    cihaz.Kapat();
+                }
+                else if (cihaz is GuvenlikSistemi)
+                {
+                    cihaz.Ac();
+                }
+            }
+
+            bildirimServisi.BildirimGonder($"{Ad} uygulandı: Tüm lambalar ve klimalar kapatıldı, güvenlik sistemi açıldı.");
+        }
+    }
+
+    // 3 ve 5. İster: Gece Senaryosu (Farklı cihaz davranışı: lambalar kapanır, klima 22°C uyku moduna alınır, güvenlik açılır)
+    public class GeceSenaryosu : ISenaryo
+    {
+        public string Ad => "Gece Senaryosu";
+
+        public void Calistir(List<Cihaz> cihazlar, IBildirimServisi bildirimServisi)
+        {
+            foreach (var cihaz in cihazlar)
+            {
+                if (cihaz is Lamba)
+                {
+                    cihaz.Kapat();
+                }
+                else if (cihaz is Klima klima)
+                {
+                    klima.Ac();
+                    klima.Ayarla(22);
+                }
+                else if (cihaz is GuvenlikSistemi)
+                {
+                    cihaz.Ac();
+                }
+            }
+
+            bildirimServisi.BildirimGonder($"{Ad} uygulandı: Lambalar kapatıldı, klimalar 22 °C gece moduna alındı, güvenlik sistemi açıldı.");
+        }
+    }
+
+    // ==========================================
+    // 5. CİHAZ YÖNETİCİSİ
+    // ==========================================
+
     public class CihazYoneticisi
     {
         private readonly List<Cihaz> _cihazlar;
         private readonly IBildirimServisi _bildirimServisi;
+        private readonly DosyaKayitServisi _dosyaKayitServisi;
 
-        // 6. İster: Bildirim servisi içeride new'lenmez, constructor üzerinden alınır
-        public CihazYoneticisi(IBildirimServisi bildirimServisi)
+        public CihazYoneticisi(IBildirimServisi bildirimServisi, DosyaKayitServisi dosyaKayitServisi)
         {
             _bildirimServisi = bildirimServisi ?? throw new ArgumentNullException(nameof(bildirimServisi));
+            _dosyaKayitServisi = dosyaKayitServisi ?? throw new ArgumentNullException(nameof(dosyaKayitServisi));
             _cihazlar = new List<Cihaz>();
         }
 
-        // 5. İster: Cihaz bulma
         public Cihaz CihazBul(int kimlik)
         {
             return _cihazlar.FirstOrDefault(c => c.Kimlik == kimlik);
         }
 
-        // 5. ve 7. İster: Cihaz ekleme ve başarılı işlem sonrası bildirim
-        public void CihazEkle(Cihaz yeniCihaz)
+        public void CihazEkle(Cihaz yeniCihaz, bool logla = true)
         {
             if (yeniCihaz == null) return;
 
             _cihazlar.Add(yeniCihaz);
-            _bildirimServisi.BildirimGonder($"{yeniCihaz.Ad} eklendi.");
+            if (logla)
+            {
+                string mesaj = $"Cihaz Ekleme: {yeniCihaz.Ad} (ID: {yeniCihaz.Kimlik}) sisteme eklendi.";
+                _bildirimServisi.BildirimGonder(mesaj);
+                _dosyaKayitServisi.KayitEkle(mesaj);
+            }
         }
 
-        // 5. İster: Cihazları listeleme
         public void CihazlariListele()
         {
             if (_cihazlar.Count == 0)
@@ -176,7 +286,6 @@ namespace AkilliEvSistemi
             }
         }
 
-        // 5., 7. ve 9. İster: Cihaz açma
         public void CihazAc(int kimlik)
         {
             Cihaz cihaz = CihazBul(kimlik);
@@ -187,10 +296,11 @@ namespace AkilliEvSistemi
             }
 
             cihaz.Ac();
-            _bildirimServisi.BildirimGonder($"{cihaz.Ad} açıldı.");
+            string mesaj = $"Cihaz Açma: {cihaz.Ad} açıldı.";
+            _bildirimServisi.BildirimGonder(mesaj);
+            _dosyaKayitServisi.KayitEkle(mesaj);
         }
 
-        // 5., 7. ve 9. İster: Cihaz kapatma
         public void CihazKapat(int kimlik)
         {
             Cihaz cihaz = CihazBul(kimlik);
@@ -201,10 +311,11 @@ namespace AkilliEvSistemi
             }
 
             cihaz.Kapat();
-            _bildirimServisi.BildirimGonder($"{cihaz.Ad} kapatıldı.");
+            string mesaj = $"Cihaz Kapatma: {cihaz.Ad} kapatıldı.";
+            _bildirimServisi.BildirimGonder(mesaj);
+            _dosyaKayitServisi.KayitEkle(mesaj);
         }
 
-        // 5., 7. ve 9. İster: Cihaz ayarlama
         public void CihazAyarla(int kimlik, int yeniDeger)
         {
             Cihaz cihaz = CihazBul(kimlik);
@@ -236,37 +347,56 @@ namespace AkilliEvSistemi
                 return;
             }
 
-            // Ayarlama başarılıysa cihaza uygun bildirim gönderilir
-            if (cihaz is Lamba)
-            {
-                _bildirimServisi.BildirimGonder($"{cihaz.Ad} parlaklığı %{yeniDeger} olarak ayarlandı.");
-            }
-            else if (cihaz is Klima)
-            {
-                _bildirimServisi.BildirimGonder($"{cihaz.Ad} {yeniDeger} dereceye ayarlandı.");
-            }
+            string mesaj = cihaz is Lamba
+                ? $"Cihaz Ayarlama: {cihaz.Ad} parlaklığı %{yeniDeger} olarak ayarlandı."
+                : $"Cihaz Ayarlama: {cihaz.Ad} {yeniDeger} °C olarak ayarlandı.";
+
+            _bildirimServisi.BildirimGonder(mesaj);
+            _dosyaKayitServisi.KayitEkle(mesaj);
+        }
+
+        // 6. İster: Senaryoları somut sınıf bilmeden ISenaryo interface'i üzerinden çalıştırır
+        public void SenaryoCalistir(ISenaryo senaryo)
+        {
+            if (senaryo == null) return;
+
+            senaryo.Calistir(_cihazlar, _bildirimServisi);
+            _dosyaKayitServisi.KayitEkle($"Senaryo Çalıştırma: {senaryo.Ad} çalıştırıldı.");
+        }
+
+        public void IslemGecmisiniGoster()
+        {
+            _dosyaKayitServisi.GecmisiGoster();
         }
     }
 
     // ==========================================
-    // 5. PROGRAM (Sadece Menü Yönetimi)
+    // 6. PROGRAM (Final Menü Yönetimi)
     // ==========================================
 
     class Program
     {
         static void Main(string[] args)
         {
-            // Bağımlılık oluşturulup CihazYoneticisi'ne enjekte edilir
             IBildirimServisi bildirimServisi = new KonsolBildirimServisi();
-            CihazYoneticisi yonetici = new CihazYoneticisi(bildirimServisi);
+            DosyaKayitServisi dosyaKayitServisi = new DosyaKayitServisi("islem_gecmisi.txt");
+            CihazYoneticisi yonetici = new CihazYoneticisi(bildirimServisi, dosyaKayitServisi);
+
+            // Mevcut senaryolar listesi (Polymorphism ile ISenaryo üzerinden yönetilir)
+            List<ISenaryo> senaryolar = new List<ISenaryo>
+            {
+                new EvdenCikisSenaryosu(),
+                new GeceSenaryosu()
+            };
 
             int sayacId = 1;
 
-            // Başlangıç örnek cihazları
-            yonetici.CihazEkle(new Lamba(sayacId++, "Salon Lambası"));
-            yonetici.CihazEkle(new Klima(sayacId++, "Salon Kliması"));
-            yonetici.CihazEkle(new GuvenlikSistemi(sayacId++, "Güvenlik Sistemi"));
+            // Varsayılan cihazlar (Başlangıç log kirliliği olmaması için logla: false verilebilir veya true bırakılabilir)
+            yonetici.CihazEkle(new Lamba(sayacId++, "Salon Lambası"), logla: false);
+            yonetici.CihazEkle(new Klima(sayacId++, "Salon Kliması"), logla: false);
+            yonetici.CihazEkle(new GuvenlikSistemi(sayacId++, "Güvenlik Sistemi"), logla: false);
 
+            // 15. İster: Final sürüm menüsü
             while (true)
             {
                 Console.WriteLine("\n=== AKILLI EV KONTROL PANELİ ===");
@@ -275,6 +405,8 @@ namespace AkilliEvSistemi
                 Console.WriteLine("3 - Cihaz Aç");
                 Console.WriteLine("4 - Cihaz Kapat");
                 Console.WriteLine("5 - Cihaz Ayarla");
+                Console.WriteLine("6 - Senaryo Çalıştır");
+                Console.WriteLine("7 - İşlem Geçmişini Göster");
                 Console.WriteLine("0 - Çıkış");
                 Console.Write("Seçiminiz: ");
 
@@ -327,7 +459,6 @@ namespace AkilliEvSistemi
                             break;
                         }
 
-                        // Kullanıcıya doğru aralığı gösterebilmek için cihaz türünü kontrol et
                         Cihaz hedefCihaz = yonetici.CihazBul(ayarId);
                         if (hedefCihaz == null)
                         {
@@ -354,6 +485,28 @@ namespace AkilliEvSistemi
                             yonetici.CihazAyarla(ayarId, yeniDeger);
                         else
                             Console.WriteLine("Hata: Lütfen geçerli bir sayı giriniz.");
+                        break;
+
+                    case "6":
+                        Console.WriteLine("--- Mevcut Senaryolar ---");
+                        for (int i = 0; i < senaryolar.Count; i++)
+                        {
+                            Console.WriteLine($"{i + 1} - {senaryolar[i].Ad}");
+                        }
+                        Console.Write("Çalıştırmak istediğiniz senaryoyu seçin: ");
+                        if (int.TryParse(Console.ReadLine(), out int senaryoSecim) &&
+                            senaryoSecim >= 1 && senaryoSecim <= senaryolar.Count)
+                        {
+                            yonetici.SenaryoCalistir(senaryolar[senaryoSecim - 1]);
+                        }
+                        else
+                        {
+                            Console.WriteLine("Geçersiz senaryo seçimi!");
+                        }
+                        break;
+
+                    case "7":
+                        yonetici.IslemGecmisiniGoster();
                         break;
 
                     case "0":
